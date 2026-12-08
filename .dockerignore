@@ -1,0 +1,10 @@
+.git
+.idea
+.gradle
+.gradle-local
+build
+data
+out
+*.iml
+.env
+.env.*

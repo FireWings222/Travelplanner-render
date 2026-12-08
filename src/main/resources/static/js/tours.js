@@ -1,0 +1,145 @@
+import {$, $$, api, read, write, e, panel, empty, cityOptions, modes, platforms, inclusionTags,
+    won, priceType, status, showError, showTrip, safeUrl, dateAfter, minutes,
+    tourReferenceLinks} from './common.js';
+
+// 투어 출발·도착 시각을 카드에 표시할 시·분 형식으로 바꿉니다.
+const time = value => e(value?.slice(0, 5));
+
+// 투어 검색과 비교 목록을 준비합니다. 비용 비교에는 현재 탭의 여행 날짜와 인원을 사용합니다.
+export async function init(cities) {
+    const trip = read('trip');
+    showTrip(trip, cities);
+    const search = $('#tour-search');
+    const selected = trip?.destination ?? 'jeju';
+    search.elements.destination.innerHTML = cityOptions(cities, selected);
+    search.elements.date.value = trip?.start ?? '';
+    if (trip) {
+        search.elements.date.min = trip.start;
+        search.elements.date.max = trip.end;
+    }
+    const sights = await api('/attractions');
+    // 카드와 비교 목록에 표시할 관광지 이름을 ID로 찾습니다.
+    const nameOf = id => sights.find(sight => sight.id === id)?.name ?? id;
+    let shortlist = (read('tourShortlist') ?? []).filter(tour => tour.id !== 'jeju-day');
+    let latestSearch = 0;
+
+    // 선택한 투어와 여행 인원을 세션에 기록하고 비용 비교 화면을 엽니다.
+    // 투어 ID와 날짜를 세션의 comparison에 저장해 compare.js가 비교 API 요청을 만들 수 있게 합니다.
+    function compareTour(tour) {
+        write('comparison', {tourId: tour.id, date: tour.date,
+            party: trip?.party ?? {adults: 1, children: 0}});
+        location.assign('/compare?tour=' + encodeURIComponent(tour.id));
+    }
+
+    // 현재 탭에 담아 둔 투어 목록을 그려 비용 비교와 목록 삭제 버튼을 연결합니다.
+    function renderShortlist() {
+        const root = $('#tour-shortlist');
+        root.innerHTML = shortlist.length ? panel('<h2>비교할 투어</h2>' + shortlist.map(tour =>
+            '<div class="saved-row"><div><strong>' + e(tour.name) + '</strong><p class="muted">' + e(tour.date)
+            + '</p></div><div class="actions"><button class="primary" type="button" data-compare="' + e(tour.id)
+            + '">비교</button><button class="soft" type="button" data-unpin="' + e(tour.id) + '">목록에서 제거</button></div></div>')
+            .join('')) : '';
+        // 비교 목록에서 선택한 투어의 비용 비교 화면을 엽니다.
+        $$('[data-compare]', root).forEach(button => button.onclick = () =>
+            compareTour(shortlist.find(tour => tour.id === button.dataset.compare)));
+        // 비교 목록에서만 투어를 빼고 현재 탭의 목록을 갱신합니다.
+        $$('[data-unpin]', root).forEach(button => button.onclick = () => {
+            shortlist = shortlist.filter(tour => tour.id !== button.dataset.unpin);
+            write('tourShortlist', shortlist);
+            renderShortlist();
+        });
+    }
+
+    // 검색 결과 상품에 날짜별 요금, 방문 장소, 포함 항목, 비교 버튼을 표시합니다.
+    function tourCard(tour, date) {
+        const detail = tour.details;
+        const reference = tour.reference;
+        if (reference) return catalogCard(tour, date || trip?.start || dateAfter(0));
+        const applied = date ? detail.prices.find(price => price.from <= date && date <= price.to) : detail.prices[0];
+        const chosenDate = date || (trip?.start >= applied?.from && trip?.start <= applied?.to ? trip.start : applied?.from);
+        const image = safeUrl(detail.imageUrl);
+        const booking = safeUrl(detail.bookingUrl);
+        return '<article class="panel tour-card"><div class="tour-image">'
+            + (image ? '<img src="' + e(image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '')
+            + '</div><div class="tour-body"><div class="tour-top"><div><span class="eyebrow">' + e(platforms[detail.platform])
+            + '</span><h2>' + e(detail.name) + '</h2></div><div class="tour-price">'
+            + (applied ? '<small>' + (date ? e(date) : '첫 가격 기간') + ' · 성인 1인</small><strong>' + won(applied.fare.adult) + '</strong><small>아동 1인 '
+                + won(applied.fare.child) + '</small>' : '가격 미확인')
+            + '</div></div><p class="muted">' + time(detail.departure) + '–' + time(detail.arrival)
+            + ' · ' + e(modes[detail.mode]) + ' · 집합 ' + e(detail.meetingPlace) + ' · 종료 ' + e(detail.endPlace) + '</p>'
+            + '<p>' + detail.stops.map(id => e(nameOf(id))).join(' → ') + '</p>' + inclusionTags(detail)
+            + '<details><summary>이용 기간 및 취소 정책</summary><ul class="cost-list">'
+            + detail.prices.map(price => '<li><span>' + e(price.from) + ' – ' + e(price.to) + '</span><strong>'
+                + won(price.fare.adult) + '</strong></li>').join('')
+            + '</ul><p>' + e(detail.cancellation || '취소 정책 미입력') + '</p></details>'
+            + '<div>' + priceType(tour.source, tour.checkedAt) + '</div><div class="actions">'
+            + (booking ? '<a class="soft" href="' + e(booking) + '" target="_blank" rel="noopener noreferrer">예약 페이지</a>' : '')
+            + '<button type="button" class="soft" data-pin="' + e(tour.id) + '" data-date="' + e(chosenDate) + '">비교 목록에 추가</button>'
+            + '<button type="button" class="primary" data-tour="' + e(tour.id) + '" data-date="' + e(chosenDate) + '">비용 비교</button>'
+            + '</div></div></article>';
+    }
+
+    // 카탈로그는 공개 요금이나 1인 예상가를 보여 줍니다. 예상가는 여행 조건의 인원으로 합계를 함께 표시합니다.
+    function catalogCard(tour, date) {
+        const {details, reference} = tour;
+        const {discount} = reference;
+        const amount = details.prices[0].fare.adult;
+        const estimated = tour.source === 'ESTIMATED';
+        const label = estimated ? '1인 예상가' : '성인 1인';
+        const people = trip?.party ? trip.party.adults + trip.party.children : null;
+        const total = estimated && people ? '<small>' + people + '명 합계 ' + won(amount * people) + '</small>' : '';
+        const transport = details.mode === 'WALK' ? '도보' : '투어버스';
+        const schedule = reference.durationMinutes == null ? transport : transport + ' · 약 ' + minutes(reference.durationMinutes);
+        return '<article class="panel tour-card catalog-tour"><div class="tour-body"><div class="tour-top"><div>'
+            + (details.platform === 'OTHER' ? '' : '<span class="eyebrow">' + e(platforms[details.platform]) + '</span>')
+            + '<h2>' + e(details.name) + '</h2></div><div class="tour-price"><small>' + label + '</small><strong>'
+            + (amount === 0 ? '무료' : won(amount)) + (reference.fromPrice ? '부터' : '') + '</strong>' + total + '</div></div>'
+            + '<p class="muted">' + e(schedule) + '</p><p>' + details.stops.map(id => e(nameOf(id))).join(' → ') + '</p>'
+            + (discount ? '<p class="muted">' + e(discount.minimumPeople) + '인 이상 성인 1인 '
+                + won(discount.adultKrw) + '</p>' : '')
+            + (reference.notes ? '<p>' + e(reference.notes) + '</p>' : '')
+            + '<div>' + priceType(tour.source, tour.checkedAt) + '</div><div class="actions">'
+            + tourReferenceLinks(reference)
+            + '<button type="button" class="soft" data-pin="' + e(tour.id) + '" data-date="' + e(date) + '">비교 목록에 추가</button>'
+            + '<button type="button" class="primary" data-tour="' + e(tour.id) + '" data-date="' + e(date) + '">비용 비교</button>'
+            + '</div></div></article>';
+    }
+
+    // 도시·날짜·플랫폼으로 투어 API를 조회하고 결과 카드와 비교 동작을 연결합니다.
+    // 검색 폼의 필수 도시와 선택 날짜·플랫폼을 쿼리로 전달합니다. 서버가 보내는 notices도 화면에 표시해 일부 제공자 실패를 알립니다.
+    async function find() {
+        const token = ++latestSearch;
+        const params = new URLSearchParams({destination: search.elements.destination.value});
+        const date = search.elements.date.value;
+        if (date) params.set('date', date);
+        if (search.elements.platform.value) params.set('platform', search.elements.platform.value);
+        status('투어를 검색하는 중입니다.');
+        const result = await api('/tours/search?' + params);
+        // 사용자가 검색 조건을 다시 제출하면 늦게 도착한 이전 요청의 목록과 안내를 버립니다.
+        if (token !== latestSearch) return;
+        status(result.notices.join(' '));
+        $('#tour-list').innerHTML = result.tours.length ? result.tours.map(tour => tourCard(tour, date)).join('')
+            : empty('조건에 맞는 투어가 없습니다. 날짜나 플랫폼 조건을 바꿔 보세요.');
+        // 검색 카드에서 선택한 상품과 날짜를 비용 비교 화면으로 넘깁니다.
+        $$('[data-tour]').forEach(button => button.onclick = () => {
+            const id = button.dataset.tour;
+            compareTour({id, date: button.dataset.date || dateAfter(0)});
+        });
+        // 검색 카드의 상품과 날짜를 비교 목록에 추가합니다.
+        $$('[data-pin]').forEach(button => button.onclick = () => {
+            const id = button.dataset.pin;
+            const tour = result.tours.find(tour => tour.id === id);
+            shortlist = [...shortlist.filter(item => item.id !== id), {
+                id, name: tour.details.name, date: button.dataset.date || dateAfter(0)
+            }];
+            write('tourShortlist', shortlist);
+            renderShortlist();
+            status('비교 목록에 추가했습니다 · ' + tour.details.name);
+        });
+    }
+
+    // 검색 폼의 브라우저 이동을 막고 투어 목록을 다시 조회합니다.
+    search.onsubmit = event => { event.preventDefault(); find().catch(showError); };
+    renderShortlist();
+    await find();
+}
