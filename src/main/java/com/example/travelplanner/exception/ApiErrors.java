@@ -1,7 +1,6 @@
 package com.example.travelplanner.exception;
 
 import com.example.travelplanner.integration.TravelProviders;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.*;
@@ -45,11 +44,6 @@ public class ApiErrors {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "여행 데이터를 일시적으로 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
     }
 
-    /** 다른 저장 요청이 먼저 일정을 수정했을 때 HTTP 409로 목록을 다시 열도록 안내합니다. */
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    ProblemDetail conflict(OptimisticLockingFailureException exception) {
-        return problem(HttpStatus.CONFLICT, "다른 요청이 저장 내용을 변경했습니다. 일정 목록에서 다시 열어 주세요.");
-    }
 
     /** API 오류 응답에서 공통으로 사용하는 HTTP 상태와 메시지를 구성합니다. */
     private static ProblemDetail problem(HttpStatus status, String detail) {
