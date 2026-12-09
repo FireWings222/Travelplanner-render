@@ -34,7 +34,7 @@ java -version
 
 브라우저에서 [TravelPlanner 열기](http://localhost:8080)를 선택합니다. IntelliJ IDEA에서는 폴더를 Gradle 프로젝트로 열고 Gradle JVM에 JDK 17을 지정한 뒤 `TravelplannerApplication`을 실행할 수 있습니다. macOS와 Linux에서는 `.\gradlew.bat` 대신 `./gradlew`를 사용합니다.
 
-기본 DB는 H2이며 Flyway가 시작할 때 테이블을 준비합니다. 저장 일정과 기존 등록 상품은 `data/travelplanner.mv.db`에 보관합니다. `data/`와 IntelliJ의 로컬 설정 폴더인 `.idea/`는 Git 추적 대상에서 제외됩니다. 다른 PC에서 같은 소스를 실행하면 그 PC의 로컬 DB를 사용합니다. 기존 해외 일정은 저장 목록에서 **지원 종료**로 표시됩니다.
+일정 화면에서 저장한 여행은 브라우저 localStorage에 JSON으로 보관합니다. 기본 투어는 카탈로그 JSON에서 읽습니다. 기존 일정 REST API와 추가 투어 등록 API는 data/json 아래 JSON 파일에 저장합니다. 별도 DB는 사용하지 않으며 기존 DB 자료는 자동 이전하지 않습니다.
 
 API 키 없이도 지역 대표 지점으로 검색하고, 저장된 관광지로 일정을 만들거나, 투어 카탈로그를 조회할 수 있습니다. 외부에서 받아야 하는 지도, 상세 장소, 교통 요금과 시간은 해당 API 설정과 응답에 따라 제공됩니다.
 
@@ -71,18 +71,9 @@ $env:ODSAY_API_KEY = Read-Host 'ODsay Server 키'
 
 REST 키에 호출 허용 IP를 지정했다면 앱 서버에서 외부로 요청을 보내는 IP를 확인하세요. [카카오맵 REST API 문서](https://developers.kakao.com/docs/ko/kakaomap/rest-api), [카카오모빌리티 길찾기 문서](https://developers.kakaomobility.com/guide/navi-api/start)
 
-### PostgreSQL 사용하기
+### JSON 저장 방식
 
-PostgreSQL에 DB와 앱 계정을 만들고, Flyway가 테이블과 인덱스를 생성할 수 있도록 해당 스키마에 권한을 부여합니다.
-
-| 환경변수 | 값 |
-| --- | --- |
-| `SPRING_PROFILES_ACTIVE` | `postgres` |
-| `TRAVELPLANNER_DB_URL` | 예시 `jdbc:postgresql://localhost:5432/travelplanner` |
-| `TRAVELPLANNER_DB_USER` | PostgreSQL 앱 계정 |
-| `TRAVELPLANNER_DB_PASSWORD` | PostgreSQL 앱 계정 비밀번호 |
-
-기본 포트 8080이 사용 중이면 `SERVER_PORT`로 바꿀 수 있습니다. 지도 SDK를 사용한다면 변경한 접속 주소도 도메인 설정에 반영하세요.
+별도 DB 환경변수는 필요하지 않습니다. 자세한 저장 범위와 Render 배포 방법은 [배포 안내](doc/render-deployment.md)를 확인하세요.
 
 ## 비용과 지도 표시 기준
 
@@ -100,13 +91,13 @@ PostgreSQL에 DB와 앱 계정을 만들고, Flyway가 테이블과 인덱스를
 java -jar build/libs/travelplanner-0.1.0.jar
 ```
 
-테스트는 별도의 인메모리 H2 DB를 사용합니다. 결과는 `build/reports/tests/test/index.html`에서 확인합니다. UI 변경을 확인할 때는 1280px과 390px에서 홈 입력, Enter 장소 검색, 현지 일정과 일일투어 비용 비교 흐름을 점검합니다.
+테스트는 임시 디렉터리의 JSON 저장소를 사용합니다. 결과는 `build/reports/tests/test/index.html`에서 확인합니다. UI 변경을 확인할 때는 1280px과 390px에서 홈 입력, Enter 장소 검색, 현지 일정과 일일투어 비용 비교 흐름을 점검합니다.
 
 화면 변경 후 예전 스타일이 보이거나 `Cannot set properties of null (setting 'innerHTML')`가 표시되면 실행 중인 앱을 재시작하고 브라우저를 새로고침하세요. 이전 JavaScript가 새 HTML에서 제거된 요소를 찾을 때 같은 오류가 재현됩니다. 현재 공통 레이아웃은 CSS에 내용 해시를 붙이고 JavaScript 모듈을 같은 버전 경로로 요청합니다. [공통 레이아웃](src/main/resources/templates/layout.html), [정적 파일 설정](src/main/resources/application.properties)
 
 ## 기술 스택과 프로젝트 구조
 
-Java 17, Spring Boot 4.1.2, Spring MVC, Thymeleaf, Bootstrap 5.3.8, JavaScript ES 모듈, Spring Data JPA, Flyway, H2 및 PostgreSQL을 사용합니다.
+Java 17, Spring Boot 4.1.2, Spring MVC, Thymeleaf, Bootstrap 5.3.8, JavaScript ES 모듈, JSON 파일 저장소와 브라우저 localStorage을 사용합니다.
 
 | 위치 | 역할 |
 | --- | --- |
@@ -115,7 +106,7 @@ Java 17, Spring Boot 4.1.2, Spring MVC, Thymeleaf, Bootstrap 5.3.8, JavaScript E
 | `src/main/java/com/example/travelplanner/integration` | 국내 카탈로그와 카카오, ODsay 연동 |
 | `src/main/resources/catalog` | 관광지 좌표와 입장료, 지역별 일일투어 코스와 요금 |
 | `src/main/resources/templates`, `src/main/resources/static` | Thymeleaf 화면, CSS, JavaScript |
-| `src/main/resources/db/migration` | 일정과 등록 투어 저장을 위한 Flyway 마이그레이션 |
+| src/main/resources/db/migration | 과거 DB 마이그레이션 기록이며 현재는 사용하지 않습니다 |
 | `src/test/java` | 통합 테스트와 API 연동 테스트 |
 
 ### 주요 API
@@ -137,4 +128,7 @@ Java 17, Spring Boot 4.1.2, Spring MVC, Thymeleaf, Bootstrap 5.3.8, JavaScript E
 
 ## Render에 배포하기
 
-화면과 실제 API를 함께 배포하는 방법은 [Render 배포 안내](doc/render-deployment.md)를 따릅니다. 저장소 루트의 render.yaml은 Docker Web Service와 PostgreSQL 연결 환경변수를 정의합니다.
+화면과 실제 API를 함께 배포하는 방법은 [Render 배포 안내](doc/render-deployment.md)를 따릅니다. 저장소 루트의 render.yaml은 별도 DB 없이 사용하는 Docker Web Service를 정의합니다.
+
+
+현재 버전의 저장 방식과 배포 설정은 [Render 배포 안내](doc/render-deployment.md)를 기준으로 합니다. PostgreSQL 연결은 필요하지 않습니다.

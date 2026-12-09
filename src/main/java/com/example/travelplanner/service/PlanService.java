@@ -9,7 +9,6 @@ import com.example.travelplanner.pricing.Pricing.Total;
 import com.example.travelplanner.repository.PlanRepository;
 import com.example.travelplanner.service.JourneyService.Journey;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -144,7 +143,6 @@ public class PlanService {
      *
      * quote를 통해 확인한 계획의 JSON을 저장합니다. API 응답에는 다음 수정·삭제에 쓸 ID와 수정 시각이 포함됩니다.
      */
-    @Transactional
     public StoredPlan save(UUID id, Plan plan) {
         Plan normalized = quote(plan).plan();
         SavedPlan entity = id == null ? new SavedPlan(UUID.randomUUID()) : require(id);
@@ -155,14 +153,13 @@ public class PlanService {
     /** 저장 목록에서 요청한 일정 ID를 조회해 화면에 전달할 전체 계획을 반환합니다. */
     public StoredPlan get(UUID id) { return from(require(id)); }
 
-    /** DB에서 저장 일정을 최근 수정 순으로 읽어 목록 화면용 요약으로 변환합니다. */
+    /** JSON 파일에서 저장 일정을 최근 수정 순으로 읽어 목록 화면용 요약으로 변환합니다. */
     public List<PlanSummary> list() {
         return repository.findAllByOrderByUpdatedAtDesc().stream().map(this::from)
                 .map(saved -> new PlanSummary(saved.id(), saved.plan().trip(), saved.updatedAt())).toList();
     }
 
     /** 요청된 일정이 있는지 확인하고 저장소에서 삭제합니다. */
-    @Transactional
     public void delete(UUID id) { repository.delete(require(id)); }
 
     /** 조회·수정·삭제가 공유하는 일정 확인 함수입니다. ID가 없으면 404 오류로 이어집니다. */
@@ -171,7 +168,7 @@ public class PlanService {
     }
 
     /**
-     * DB에 저장된 일정 JSON을 계획 객체로 복원하고 ID와 수정 시각을 함께 반환합니다.
+     * JSON 파일에 저장된 일정 JSON을 계획 객체로 복원하고 ID와 수정 시각을 함께 반환합니다.
      *
      * 일정 저장소는 계획을 JSON payload로 보관합니다. 이 함수는 저장 목록과 상세 조회에서 payload를 Plan으로 읽어 공통 응답 형태로 변환합니다.
      */

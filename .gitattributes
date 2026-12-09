@@ -1,0 +1,6 @@
+# Linux 배포 시 실행 스크립트와 Docker 설정의 줄바꿈을 고정합니다.
+gradlew text eol=lf
+Dockerfile text eol=lf
+*.sh text eol=lf
+*.yaml text eol=lf
+gradlew.bat text eol=crlf

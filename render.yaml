@@ -1,4 +1,4 @@
-# PostgreSQL을 먼저 준비하고 연결 정보를 입력합니다. DB는 자동 생성하지 않습니다.
+# 별도 DB 없이 실행합니다. API 키는 Render Environment에 등록합니다.
 services:
   - type: web
     name: travelplanner
@@ -10,9 +10,3 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: render
-      - key: TRAVELPLANNER_DB_URL
-        sync: false
-      - key: TRAVELPLANNER_DB_USER
-        sync: false
-      - key: TRAVELPLANNER_DB_PASSWORD
-        sync: false

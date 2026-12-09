@@ -24,4 +24,4 @@ COPY --from=build /app/app.jar app.jar
 
 EXPOSE 10000
 
-ENTRYPOINT ["java", "-Xmx256m", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Xmx256m", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]

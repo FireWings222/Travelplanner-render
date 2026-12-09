@@ -1,3 +1,4 @@
+import {readPlans, getPlan, savePlan, deletePlan} from './plan-storage.js';
 import {$, $$, api, read, write, e, busy, status, showError, modes, won, minutes, distance,
     kakaoDirectionsUrl, modeIcon, estimateCard, connectEstimate, animateValues, renderHeader, transitSteps, intercityStopLabel} from './common.js';
 import {createMap, drawDays, dayPin, dayColor} from './route-map.js';
@@ -68,7 +69,7 @@ export async function init(cities) {
     addEventListener('hashchange', openSaved);
 
     // 저장 목록에서 받은 계획을 현재 작업 상태로 열고 해당 일정 견적을 불러옵니다.
-    // 저장 API가 반환한 계획과 ID를 편집 대상으로 삼고 시작일을 선택합니다. 이전 여행의 경로 선택과 투어 비교 상태는 초기화합니다.
+    // 브라우저에서 불러온 계획과 ID를 편집 대상으로 삼고 시작일을 선택합니다. 이전 여행의 경로 선택과 투어 비교 상태는 초기화합니다.
     async function open(stored) {
         const result = await api('/itineraries/quote', stored.plan);
         id = stored.id;
@@ -85,9 +86,9 @@ export async function init(cities) {
         loadTransport(plan.trip);
     }
 
-    // 일정 목록 API를 호출해 저장한 여행을 표시하고 열기, 삭제 버튼을 연결합니다.
+    // 브라우저 JSON 저장소의 여행을 표시하고 열기, 삭제 버튼을 연결합니다.
     async function listSaved() {
-        const records = await api('/travel-plans');
+        const records = readPlans().map(item => ({...item, trip: item.plan.trip}));
         const root = $('#saved-plans');
         root.innerHTML = records.length ? records.map(record => {
             const supported = cities.some(item => item.id === record.trip.destination) && cities.some(item => item.id === record.trip.origin);
@@ -98,13 +99,13 @@ export async function init(cities) {
         }).join('') : '<p class="fine">저장한 여행이 없습니다.</p>';
         // 저장한 계획 상세를 조회하고 현재 일정으로 엽니다.
         $$('[data-open]', root).forEach(button => button.onclick = () => edit(() => busy(root, async () =>
-            open(await api('/travel-plans/' + button.dataset.open)))));
-        // 삭제 확인 뒤 저장 일정 API와 화면의 저장 목록을 갱신합니다.
+            open(getPlan(button.dataset.open)))));
+        // 삭제 확인 뒤 브라우저 JSON 저장소와 화면의 저장 목록을 갱신합니다.
         $$('[data-delete]', root).forEach(button => button.onclick = () => {
             if (pending) return;
             if (!window.confirm('저장한 여행을 삭제할까요?')) return;
             busy(root, async () => {
-                await api('/travel-plans/' + button.dataset.delete, undefined, 'DELETE');
+                deletePlan(button.dataset.delete);
                 if (id === button.dataset.delete) {
                     id = null;
                     write('planId', null);
@@ -652,7 +653,8 @@ export async function init(cities) {
         pending = true;
         save.disabled = true;
         try {
-            const stored = await api(id ? '/travel-plans/' + id : '/travel-plans', plan, id ? 'PUT' : 'POST');
+            const normalized = await api('/itineraries/quote', plan);
+            const stored = savePlan(id, normalized.plan);
             id = stored.id;
             write('planId', id);
             save.textContent = '저장한 일정 갱신';

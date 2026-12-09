@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:travelplanner-tests;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "travelplanner.storage.directory=${java.io.tmpdir}/travelplanner-tests-${random.uuid}",
         "ODSAY_API_KEY=",
         "KAKAO_MOBILITY_REST_API_KEY=",
         "KAKAO_MAP_REST_API_KEY="

@@ -35,7 +35,7 @@ public class TourService {
     /**
      * 제공자 상품과 직접 등록 상품을 모아 날짜·플랫폼 조건으로 필터링하고 조회 실패 안내를 덧붙입니다.
      *
-     * 일일투어 화면이 보낸 도시를 표준 ID로 바꿔 DB의 직접 등록 상품과 제공자 상품을 모읍니다.
+     * 일일투어 화면이 보낸 도시를 표준 ID로 바꿔 JSON 파일의 직접 등록 상품과 제공자 상품을 모읍니다.
      *
      * 플랫폼 조건은 상품별로 적용합니다. 직접 등록 상품은 날짜별 요금표로 거르고, 카탈로그는 조사 기준가를 계속 표시합니다.
      * 제공자 조회가 실패하면 notices에 기록하고 다른 상품은 그대로 반환합니다.
@@ -93,11 +93,11 @@ public class TourService {
     }
 
     /**
-     * 등록 폼의 링크, 방문지, 가격 정보를 확인한 뒤 사용자 투어를 DB에 저장합니다.
+     * 등록 폼의 링크, 방문지, 가격 정보를 확인한 뒤 사용자 투어를 JSON 파일에 저장합니다.
      *
      * 직접 등록 폼에서 보낸 방문지·예약 링크·가격을 검증합니다. 날짜 범위를 시작일 순으로 정렬한 뒤 종료일이 앞서거나 기간이 겹치면 저장을 거절합니다.
      *
-     * 가격 범위마다 성인 1인 요금이 필요합니다. 정리된 입력은 DB에 JSON으로 저장하고 상품 ID와 등록 시각을 반환합니다.
+     * 가격 범위마다 성인 1인 요금이 필요합니다. 정리된 입력은 JSON 파일에 JSON으로 저장하고 상품 ID와 등록 시각을 반환합니다.
      */
     public Tour register(TourInput input) {
         String city = catalog.destination(input.destination()).id();
@@ -162,7 +162,7 @@ public class TourService {
         }
     }
 
-    /** DB에 보관한 직접 등록 투어 JSON을 검색·상세 화면에 전달할 상품 객체로 복원합니다. */
+    /** JSON 파일에 보관한 직접 등록 투어 JSON을 검색·상세 화면에 전달할 상품 객체로 복원합니다. */
     private Tour from(RegisteredTour entity) {
         return new Tour(entity.id().toString(), json.readValue(entity.payload(), TourInput.class),
                 Source.MANUAL, entity.checkedAt());
